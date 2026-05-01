@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Manajemen Ruangan Terpadu v2.0</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root { --bersih: #198754; --kotor: #ffc107; --rusak: #dc3545; }
+        .room-card { cursor: pointer; transition: 0.2s; border-left: 8px solid #ccc; }
+        .room-card:hover { transform: translateY(-3px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .status-clean { border-left-color: var(--bersih); }
+        .status-dirty { border-left-color: var(--kotor); }
+        .status-broken { border-left-color: var(--rusak); background-color: #fff5f5; }
+        .info-text { font-size: 0.75rem; color: #666; margin-top: 5px; line-height: 1.2; }
+        .badge-status { font-size: 0.65rem; text-transform: uppercase; }
+        .note-text { font-style: italic; color: #dc3545; font-weight: bold; }
+    </style>
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow mb-4">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="#">Room Manager Pro</a>
+        <button class="btn btn-primary btn-sm" onclick="showAddModal()">+ Tambah Ruangan</button>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    <div class="row mb-4">
+        <div class="col-md-6 mx-auto">
+            <input type="text" id="searchInput" class="form-control" placeholder="Cari nama ruangan..." onkeyup="render()">
+        </div>
+    </div>
+
+    <ul class="nav nav-pills mb-4 justify-content-center" id="roomTabs">
+        <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#melati">Melati</a></li>
+        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#jempiring">Jempiring</a></li>
+        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#padma">Padma</a></li>
+        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#rapat">Rapat/Aula</a></li>
+    </ul>
+
+    <div class="tab-content">
+        <div id="melati" class="tab-pane fade show active"><div class="row g-3" id="grid-melati"></div></div>
+        <div id="jempiring" class="tab-pane fade"><div class="row g-3" id="grid-jempiring"></div></div>
+        <div id="padma" class="tab-pane fade"><div class="row g-3" id="grid-padma"></div></div>
+        <div id="rapat" class="tab-pane fade"><div class="row g-3" id="grid-rapat"></div></div>
+    </div>
+</div>
+
+<!-- Modal Edit Detail -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h6 class="modal-title fw-bold" id="modalTitle">Edit Detail Ruangan</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row mb-3">
+                    <label class="small fw-bold">Pilih Status:</label>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="statusOption" id="statusClean" value="clean">
+                        <label class="btn btn-outline-success" for="statusClean">Bersih</label>
+                        
+                        <input type="radio" class="btn-check" name="statusOption" id="statusDirty" value="dirty">
+                        <label class="btn btn-outline-warning" for="statusDirty">Kotor</label>
+                        
+                        <input type="radio" class="btn-check" name="statusOption" id="statusBroken" value="broken">
+                        <label class="btn btn-outline-danger" for="statusBroken">Rusak</label>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Tanggal Penggunaan</label>
+                    <input type="date" id="editDate" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Jam Pembersihan Terakhir</label>
+                    <input type="time" id="editTime" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Catatan (Kerusakan/Lainnya)</label>
+                    <textarea id="editNote" class="form-control" rows="2" placeholder="Contoh: AC Mati, perbaikan tidak ditentukan"></textarea>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between">
+                    <button class="btn btn-outline-danger btn-sm" onclick="deleteRoom()">🗑️ Hapus Ruangan</button>
+                    <button class="btn btn-primary" onclick="saveChanges()">Simpan Perubahan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Tambah Ruangan -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Tambah Ruangan Baru</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Nama Ruangan/Kamar</label>
+                    <input type="text" id="newName" class="form-control" placeholder="Contoh: Melati 40">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Kategori</label>
+                    <select id="newCat" class="form-select">
+                        <option value="melati">Melati</option>
+                        <option value="jempiring">Jempiring</option>
+                        <option value="padma">Padma</option>
+                        <option value="rapat">Rapat/Aula</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary w-100" onclick="addRoom()">Simpan Ruangan</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let currentEditingId = null;
+let rooms = JSON.parse(localStorage.getItem('roomData_v3')) || [];
+
+function initData() {
+    if (rooms.length === 0) {
+        let initial = [];
+        // Loop otomatis untuk daftar kamar awal Anda
+        for(let i=1; i<=36; i++) initial.push({id: "m"+i, name: 'Melati '+i, cat: 'melati', status: 'clean', date: '', time: '', note: ''});
+        for(let i=1; i<=24; i++) initial.push({id: "j"+i, name: 'Jempiring '+i, cat: 'jempiring', status: 'clean', date: '', time: '', note: ''});
+        for(let i=1; i<=30; i++) initial.push({id: "p"+i, name: 'Padma '+i, cat: 'padma', status: 'clean', date: '', time: '', note: ''});
+        
+        ['R. Belajar Melati 2', 'R. Belajar Melati 3', 'R. Belajar Jempiring', 'R. Belajar Cempaka 1', 'R. Belajar Cempaka 2', 'Aula Padma'].forEach((n, i) => {
+            initial.push({id: "r"+i, name: n, cat: 'rapat', status: 'clean', date: '', time: '', note: ''});
+        });
+        rooms = initial;
+        save();
+    }
+    render();
+}
+
+function render() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const categories = ['melati', 'jempiring', 'padma', 'rapat'];
+    
+    categories.forEach(cat => {
+        const container = document.getElementById('grid-' + cat);
+        container.innerHTML = '';
+        const filtered = rooms.filter(r => r.cat === cat && r.name.toLowerCase().includes(search));
+        
+        filtered.forEach(room => {
+            const col = document.createElement('div');
+            col.className = 'col-md-4 col-lg-3 col-6';
+            col.innerHTML = `
+                <div class="card room-card h-100 shadow-sm status-${room.status}" onclick="openEdit('${room.id}')">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div class="fw-bold text-dark">${room.name}</div>
+                            <span class="badge badge-status ${getStatusClass(room.status)}">${getStatusText(room.status)}</span>
+                        </div>
+                        <div class="info-text">
+                            <div>📅 Pakai: ${room.date || '-'}</div>
+                            <div>⏰ Bersih: ${room.time || '-'}</div>
+                            <div class="mt-1 note-text">${room.note ? '📝 ' + room.note : ''}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(col);
+        });
+    });
+}
+
+function showAddModal() { new bootstrap.Modal(document.getElementById('addModal')).show(); }
+
+function addRoom() {
+    const name = document.getElementById('newName').value;
+    const cat = document.getElementById('newCat').value;
+    if(!name) return alert('Nama harus diisi');
+    
+    rooms.push({ id: Date.now().toString(), name: name, cat: cat, status: 'clean', date: '', time: '', note: '' });
+    save(); render();
+    bootstrap.Modal.getInstance(document.getElementById('addModal')).hide();
+    document.getElementById('newName').value = '';
+}
+
+function openEdit(id) {
+    currentEditingId = id;
+    const room = rooms.find(r => r.id == id);
+    document.getElementById('modalTitle').innerText = room.name;
+    document.getElementById('editDate').value = room.date;
+    document.getElementById('editTime').value = room.time;
+    document.getElementById('editNote').value = room.note;
+    document.querySelector(`input[name="statusOption"][value="${room.status}"]`).checked = true;
+    new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+
+function saveChanges() {
+    const index = rooms.findIndex(r => r.id == currentEditingId);
+    rooms[index].status = document.querySelector('input[name="statusOption"]:checked').value;
+    rooms[index].date = document.getElementById('editDate').value;
+    rooms[index].time = document.getElementById('editTime').value;
+    rooms[index].note = document.getElementById('editNote').value;
+    
+    save(); render();
+    bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+}
+
+function deleteRoom() {
+    if(confirm('Hapus ruangan ini?')) {
+        rooms = rooms.filter(r => r.id != currentEditingId);
+        save(); render();
+        bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+    }
+}
+
+function getStatusClass(s) {
+    if(s === 'clean') return 'bg-success';
+    if(s === 'dirty') return 'bg-warning text-dark';
+    return 'bg-danger';
+}
+
+function getStatusText(s) {
+    if(s === 'clean') return 'Bersih';
+    if(s === 'dirty') return 'Kotor';
+    return 'Rusak';
+}
+
+function save() { localStorage.setItem('roomData_v3', JSON.stringify(rooms)); }
+
+initData();
+</script>
+</body>
+</html>
